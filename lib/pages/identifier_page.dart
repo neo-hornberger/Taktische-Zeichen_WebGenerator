@@ -22,7 +22,7 @@ class _IdentifierPageState extends State<IdentifierPage> {
   final GlobalKey<State<SearchBar>> _searchBarKey = GlobalKey();
 
   Iterable<String> _availableKeywords = [];
-  Iterable<String> _filteredKeywords = [];
+  Iterable<Match> _filteredKeywords = [];
 
   final Set<String> _filters = {};
 
@@ -47,8 +47,9 @@ class _IdentifierPageState extends State<IdentifierPage> {
   }
 
   void _openFilterMenu(String value) {
+    final pattern = RegExp(value, caseSensitive: false);
     _filteredKeywords =
-        _availableKeywords.where((keyword) => keyword.toLowerCase().contains(value.toLowerCase()));
+        _availableKeywords.map((keyword) => pattern.allMatches(keyword).firstOrNull).whereType();
 
     if (_filterMenu != null) {
       _closeFilterMenu();
@@ -74,19 +75,37 @@ class _IdentifierPageState extends State<IdentifierPage> {
               child: ListView(
                 padding: EdgeInsets.zero,
                 shrinkWrap: true,
-                children: [
-                  for (final keyword in _filteredKeywords)
-                    ListTile(
-                      title: Text(keyword),
-                      onTap: () {
-                        setState(() => _filters.add(keyword));
+                children: _filteredKeywords.isNotEmpty
+                    ? [
+                        for (final keyword in _filteredKeywords)
+                          ListTile(
+                            title: Text.rich(TextSpan(
+                              children: [
+                                TextSpan(text: keyword.input.substring(0, keyword.start)),
+                                TextSpan(
+                                  text: keyword.input.substring(keyword.start, keyword.end),
+                                  style: TextStyle(color: Theme.of(context).colorScheme.primary),
+                                ),
+                                TextSpan(text: keyword.input.substring(keyword.end)),
+                              ],
+                            )),
+                            onTap: () {
+                              setState(() => _filters.add(keyword.input));
 
-                        _closeFilterMenu();
-                        _searchBarController.clear();
-                        _searchFocusNode.requestFocus();
-                      },
-                    ),
-                ],
+                              _closeFilterMenu();
+                              _searchBarController.clear();
+                              _searchFocusNode.requestFocus();
+                            },
+                          ),
+                      ]
+                    : const [
+                        ListTile(
+                          title: Text(
+                            'No results found',
+                            style: TextStyle(fontStyle: FontStyle.italic),
+                          ),
+                        ),
+                      ],
               ),
             ),
           ),
@@ -109,12 +128,6 @@ class _IdentifierPageState extends State<IdentifierPage> {
 
     _searchBarController = TextEditingController();
     _searchFocusNode = FocusNode();
-    _searchFocusNode.addListener(() {
-      if (!_searchFocusNode.hasFocus) {
-        print('Focus lost');
-        //_closeFilterMenu();
-      }
-    });
   }
 
   @override
@@ -146,12 +159,19 @@ class _IdentifierPageState extends State<IdentifierPage> {
                         padding: EdgeInsets.symmetric(horizontal: searchBoxPadding),
                         child: Icon(Icons.search),
                       ),
+                      trailing: [
+                        IconButton(
+                          icon: const Icon(Icons.arrow_drop_up),
+                          tooltip: 'Hide filter menu',
+                          onPressed: () {
+                            _closeFilterMenu();
+                            _searchFocusNode.requestFocus();
+                          },
+                        ),
+                      ],
                       onChanged: (value) {
                         value = value.trim();
-
-                        if (value.isNotEmpty) {
-                          _openFilterMenu(value);
-                        }
+                        _openFilterMenu(value);
                       },
                       onSubmitted: (value) {
                         value = value.trim();
@@ -178,6 +198,7 @@ class _IdentifierPageState extends State<IdentifierPage> {
                     constraints: const BoxConstraints(minWidth: 56.0, minHeight: 56.0),
                     onPressed: () {
                       setState(() => _filters.clear());
+                      _closeFilterMenu();
                       _searchFocusNode.requestFocus();
                     },
                   ),
@@ -194,6 +215,7 @@ class _IdentifierPageState extends State<IdentifierPage> {
                     constraints: const BoxConstraints(minWidth: 56.0, minHeight: 56.0),
                     onPressed: () {
                       setState(() => _showFilterRow = !_showFilterRow);
+                      _closeFilterMenu();
                       _searchFocusNode.requestFocus();
                     },
                   ),
@@ -212,6 +234,7 @@ class _IdentifierPageState extends State<IdentifierPage> {
                           backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
                           onDeleted: () {
                             setState(() => _filters.remove(filter));
+                            _closeFilterMenu();
                             _searchFocusNode.requestFocus();
                           },
                         ),
