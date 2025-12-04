@@ -4,6 +4,8 @@ FROM debian:stable-slim AS build-env
 
 ARG FLUTTER_SDK=/usr/local/flutter
 ARG FLUTTER_VERSION=3.22.1
+
+ARG BASE_HREF=/
 ARG JINJA_URL=http://localhost:9000
 
 RUN apt-get update
@@ -21,7 +23,7 @@ COPY . .
 
 RUN flutter clean
 RUN flutter pub get
-RUN flutter build web --dart-define=JINJA_URL=${JINJA_URL}
+RUN flutter build web --base-href=${BASE_HREF} --dart-define=JINJA_URL=${JINJA_URL}
 
 
 FROM nginx:alpine-slim
