@@ -18,12 +18,12 @@ jobs:
   tagging:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: mikefarah/yq@v4.44.2
+      - uses: actions/checkout@v7
+      - uses: mikefarah/yq@v4.53.3
         id: get_version
         with:
           cmd: yq '.version' pubspec.yaml
-      - uses: actions/github-script@v7
+      - uses: actions/github-script@v9
         with:
           script: |
             async function updateTag(tag) {
