@@ -1,7 +1,7 @@
+import 'package:adaptive_svg/adaptive_svg.dart';
 import 'package:async_builder/async_builder.dart';
 import 'package:async_builder/init_builder.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:taktische_zeichen/models/library_symbol.dart';
 import 'package:taktische_zeichen/pages/library_page.dart';
 
@@ -293,7 +293,7 @@ class _IdentifierPageState extends State<IdentifierPage> {
                                         return SizedBox(
                                           width: size * 0.8,
                                           height: size * 0.8,
-                                          child: SvgPicture.string(symbol!),
+                                          child: AdaptiveSvg(symbol!),
                                         );
                                       },
                                       error: (context, error, stackTrace) =>

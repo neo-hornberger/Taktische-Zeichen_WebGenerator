@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:adaptive_svg/adaptive_svg.dart';
 import 'package:async_builder/async_builder.dart';
 import 'package:async_builder/init_builder.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../dialogs/save_dialog.dart';
 import '../models/library_symbol.dart';
@@ -174,7 +174,7 @@ class _LibraryPageState extends State<LibraryPage> {
                                       return SizedBox(
                                         width: size * 0.8,
                                         height: size * 0.8,
-                                        child: SvgPicture.string(symbol),
+                                        child: AdaptiveSvg(symbol),
                                       );
                                     },
                                     error: (context, error, stackTrace) =>

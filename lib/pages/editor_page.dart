@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:adaptive_svg/adaptive_svg.dart';
 import 'package:async_builder/async_builder.dart';
 import 'package:async_builder/init_builder.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../forms/building.dart';
 import '../forms/command_post.dart';
@@ -84,11 +84,14 @@ class EditorPageState extends State<EditorPage> {
                   return AsyncBuilder(
                     future: widget.jinja.buildSymbol(_symbol, _symbolScheme),
                     waiting: (context) => const CircularProgressIndicator(),
-                    builder: (context, data) => SvgPicture.memory(
-                      _source = utf8.encode(data!),
-                      width: MediaQuery.of(context).size.shortestSide / 2.0,
-                      height: MediaQuery.of(context).size.shortestSide / 2.0,
-                    ),
+                    builder: (context, data) {
+                      _source = utf8.encode(data!);
+                      return AdaptiveSvg(
+                        data,
+                        width: MediaQuery.of(context).size.shortestSide / 2.0,
+                        height: MediaQuery.of(context).size.shortestSide / 2.0,
+                      );
+                    },
                     error: (context, error, stackTrace) => _error(context, error.toString()),
                   );
                 },
@@ -114,19 +117,19 @@ class EditorPageState extends State<EditorPage> {
                         symbolColor = value;
                       }
                     },
-                    value: _symbolScheme,
+                    initialValue: _symbolScheme,
                     items: _symbolSchemes.values
                         .map((scheme) => DropdownMenuItem(
                               value: scheme,
                               child: Row(
                                 children: [
-                                  SvgPicture.string('''
+                                  AdaptiveSvg('''
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
                                       <circle cx="10" cy="10" r="10" fill="${scheme.stroke.toCSS()}"/>
                                       <circle cx="10" cy="10" r="8" fill="${scheme.secondary.toCSS()}"/>
                                       <circle cx="10" cy="10" r="6" fill="${scheme.primary.toCSS()}"/>
                                     </svg>
-                                  '''),
+                                  ''', width: 20, height: 20),
                                   const SizedBox(width: 8),
                                   Text(scheme.name),
                                 ],
@@ -144,7 +147,7 @@ class EditorPageState extends State<EditorPage> {
                         symbol = value;
                       }
                     },
-                    value: _symbol,
+                    initialValue: _symbol,
                     items: _symbols.entries
                         .map((entry) => DropdownMenuItem(
                               value: entry.value,
