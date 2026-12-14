@@ -29,6 +29,16 @@ class _LibraryPageState extends State<LibraryPage> {
   Iterable<String> _filteredSymbols = [];
   String? _theme;
 
+  final Map<String, Future<String>> _symbolFutures = {};
+
+  Future<String> _buildSymbol(LibrarySymbol symbol) {
+    final key = jsonEncode([symbol.path, _theme]);
+    return _symbolFutures.putIfAbsent(
+      key,
+      () => widget.jinja.buildLibrarySymbol(symbol.path, _theme),
+    );
+  }
+
   Future<bool> _preloadTemplates(BuildContext context) async {
     final result = await widget.jinja.preloadTemplates(context);
 
@@ -50,8 +60,9 @@ class _LibraryPageState extends State<LibraryPage> {
     final words = query.trim().toLowerCase().split(' ');
 
     setState(() {
-      _filteredSymbols = _symbols
-          .where((element) => words.every((query) => element.toLowerCase().contains(query)));
+      _filteredSymbols = _symbols.where(
+        (element) => words.every((query) => element.toLowerCase().contains(query)),
+      );
     });
   }
 
@@ -128,15 +139,11 @@ class _LibraryPageState extends State<LibraryPage> {
                   return _error(context, 'Failed to load library');
                 }
 
-                final Size windowSize = MediaQuery.of(context).size;
-                final int crossAxisCount = windowSize.width ~/ 175;
-                final double size = windowSize.width / crossAxisCount;
-
                 return CustomScrollView(
                   slivers: [
                     SliverGrid.builder(
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: crossAxisCount,
+                      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 200,
                         childAspectRatio: 0.7,
                       ),
                       itemCount: _filteredSymbols.length,
@@ -160,34 +167,37 @@ class _LibraryPageState extends State<LibraryPage> {
                               padding: const EdgeInsets.all(8),
                               child: Column(
                                 children: [
-                                  AsyncBuilder(
-                                    future: widget.jinja.buildLibrarySymbol(symbol.path, _theme),
-                                    waiting: (context) => Container(
-                                      padding: EdgeInsets.all(size / 4),
-                                      width: size * 0.8,
-                                      height: size * 0.8,
-                                      child: const CircularProgressIndicator(),
-                                    ),
-                                    builder: (context, symbol) {
-                                      bytes = utf8.encode(symbol!);
-
-                                      return SizedBox(
-                                        width: size * 0.8,
-                                        height: size * 0.8,
-                                        child: AdaptiveSvg(symbol),
+                                  LayoutBuilder(
+                                    builder: (context, constraints) {
+                                      final size = constraints.biggest.shortestSide;
+                                      return AsyncBuilder(
+                                        future: _buildSymbol(symbol),
+                                        waiting: (context) => Container(
+                                          padding: EdgeInsets.all(size / 4),
+                                          width: size * 0.8,
+                                          height: size * 0.8,
+                                          child: const CircularProgressIndicator(),
+                                        ),
+                                        builder: (context, data) {
+                                          bytes = utf8.encode(data!);
+                                          return IgnorePointer(
+                                            child: AdaptiveSvg(
+                                              data,
+                                              width: size * 0.8,
+                                              height: size * 0.8,
+                                            ),
+                                          );
+                                        },
+                                        error: (context, error, stackTrace) =>
+                                            _error(context, 'Failed to load symbol', size / 2),
                                       );
                                     },
-                                    error: (context, error, stackTrace) =>
-                                        _error(context, 'Failed to load symbol', size / 2),
                                   ),
                                   Text(
                                     symbol.category,
                                     style: Theme.of(context).textTheme.labelSmall,
                                   ),
-                                  Text(
-                                    symbol.name,
-                                    style: Theme.of(context).textTheme.titleMedium,
-                                  ),
+                                  Text(symbol.name, style: Theme.of(context).textTheme.titleMedium),
                                 ],
                               ),
                             ),
@@ -206,16 +216,16 @@ class _LibraryPageState extends State<LibraryPage> {
   }
 
   Widget _error(BuildContext context, String message, [double? size]) => Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.error,
-              size: size ?? MediaQuery.of(context).size.shortestSide / 2.0,
-              color: Theme.of(context).colorScheme.error,
-            ),
-            Text(message),
-          ],
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(
+          Icons.error,
+          size: size ?? MediaQuery.of(context).size.shortestSide / 2.0,
+          color: Theme.of(context).colorScheme.error,
         ),
-      );
+        Text(message),
+      ],
+    ),
+  );
 }

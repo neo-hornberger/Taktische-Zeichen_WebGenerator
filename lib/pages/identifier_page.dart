@@ -33,6 +33,11 @@ class _IdentifierPageState extends State<IdentifierPage> {
 
   OverlayEntry? _filterMenu;
 
+  final Map<String, Future<String>> _symbolFutures = {};
+
+  Future<String> _buildSymbol(LibrarySymbol symbol) =>
+      _symbolFutures.putIfAbsent(symbol.path, () => widget.jinja.buildLibrarySymbol(symbol.path));
+
   Future<bool> _preloadTemplates(BuildContext context) async {
     final result = await widget.jinja.preloadTemplates(context);
 
@@ -48,8 +53,9 @@ class _IdentifierPageState extends State<IdentifierPage> {
 
   void _openFilterMenu(String value) {
     final pattern = RegExp(value, caseSensitive: false);
-    _filteredKeywords =
-        _availableKeywords.map((keyword) => pattern.allMatches(keyword).firstOrNull).whereType();
+    _filteredKeywords = _availableKeywords
+        .map((keyword) => pattern.allMatches(keyword).firstOrNull)
+        .whereType();
 
     if (_filterMenu != null) {
       _closeFilterMenu();
@@ -79,16 +85,18 @@ class _IdentifierPageState extends State<IdentifierPage> {
                     ? [
                         for (final keyword in _filteredKeywords)
                           ListTile(
-                            title: Text.rich(TextSpan(
-                              children: [
-                                TextSpan(text: keyword.input.substring(0, keyword.start)),
-                                TextSpan(
-                                  text: keyword.input.substring(keyword.start, keyword.end),
-                                  style: TextStyle(color: Theme.of(context).colorScheme.primary),
-                                ),
-                                TextSpan(text: keyword.input.substring(keyword.end)),
-                              ],
-                            )),
+                            title: Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(text: keyword.input.substring(0, keyword.start)),
+                                  TextSpan(
+                                    text: keyword.input.substring(keyword.start, keyword.end),
+                                    style: TextStyle(color: Theme.of(context).colorScheme.primary),
+                                  ),
+                                  TextSpan(text: keyword.input.substring(keyword.end)),
+                                ],
+                              ),
+                            ),
                             onTap: () {
                               setState(() => _filters.add(keyword.input));
 
@@ -259,63 +267,59 @@ class _IdentifierPageState extends State<IdentifierPage> {
                 return AsyncBuilder(
                   future: widget.jinja.getKeywordFilteredSymbols(_filters),
                   waiting: (context) => const Center(child: CircularProgressIndicator()),
-                  builder: (context, data) {
-                    final Size windowSize = MediaQuery.of(context).size;
-                    final int crossAxisCount = windowSize.width ~/ 175;
-                    final double size = windowSize.width / crossAxisCount;
+                  builder: (context, data) => CustomScrollView(
+                    slivers: [
+                      SliverGrid.builder(
+                        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 200,
+                          childAspectRatio: 0.7,
+                        ),
+                        itemCount: data!.length,
+                        itemBuilder: (context, index) {
+                          final symbol = LibrarySymbol.parse(data.elementAt(index));
 
-                    return CustomScrollView(
-                      slivers: [
-                        SliverGrid.builder(
-                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: crossAxisCount,
-                            childAspectRatio: 0.7,
-                          ),
-                          itemCount: data!.length,
-                          itemBuilder: (context, index) {
-                            final symbol = LibrarySymbol.parse(data.elementAt(index));
-
-                            return Card(
-                              shape: cardBorder,
-                              child: Container(
-                                padding: const EdgeInsets.all(8),
-                                child: Column(
-                                  children: [
-                                    AsyncBuilder(
-                                      future: widget.jinja.buildLibrarySymbol(symbol.path),
-                                      waiting: (context) => Container(
-                                        padding: EdgeInsets.all(size / 4),
-                                        width: size * 0.8,
-                                        height: size * 0.8,
-                                        child: const CircularProgressIndicator(),
-                                      ),
-                                      builder: (context, symbol) {
-                                        return SizedBox(
+                          return Card(
+                            shape: cardBorder,
+                            child: Container(
+                              padding: const EdgeInsets.all(8),
+                              child: Column(
+                                children: [
+                                  LayoutBuilder(
+                                    builder: (context, constraints) {
+                                      final size = constraints.biggest.shortestSide;
+                                      return AsyncBuilder(
+                                        future: _buildSymbol(symbol),
+                                        waiting: (context) => Container(
+                                          padding: EdgeInsets.all(size / 4),
                                           width: size * 0.8,
                                           height: size * 0.8,
-                                          child: AdaptiveSvg(symbol!),
-                                        );
-                                      },
-                                      error: (context, error, stackTrace) =>
-                                          _error(context, 'Failed to load symbol', size / 2),
-                                    ),
-                                    Text(
-                                      symbol.category,
-                                      style: Theme.of(context).textTheme.labelSmall,
-                                    ),
-                                    Text(
-                                      symbol.name,
-                                      style: Theme.of(context).textTheme.titleMedium,
-                                    ),
-                                  ],
-                                ),
+                                          child: const CircularProgressIndicator(),
+                                        ),
+                                        builder: (context, data) {
+                                          return AdaptiveSvg(
+                                            data!,
+                                            width: size * 0.8,
+                                            height: size * 0.8,
+                                          );
+                                        },
+                                        error: (context, error, stackTrace) =>
+                                            _error(context, 'Failed to load symbol', size / 2),
+                                      );
+                                    },
+                                  ),
+                                  Text(
+                                    symbol.category,
+                                    style: Theme.of(context).textTheme.labelSmall,
+                                  ),
+                                  Text(symbol.name, style: Theme.of(context).textTheme.titleMedium),
+                                ],
                               ),
-                            );
-                          },
-                        ),
-                      ],
-                    );
-                  },
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                   error: (context, error, stackTrace) => _error(context, 'Failed to load symbols'),
                 );
               },
@@ -327,16 +331,16 @@ class _IdentifierPageState extends State<IdentifierPage> {
   }
 
   Widget _error(BuildContext context, String message, [double? size]) => Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.error,
-              size: size ?? MediaQuery.of(context).size.shortestSide / 2.0,
-              color: Theme.of(context).colorScheme.error,
-            ),
-            Text(message),
-          ],
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(
+          Icons.error,
+          size: size ?? MediaQuery.of(context).size.shortestSide / 2.0,
+          color: Theme.of(context).colorScheme.error,
         ),
-      );
+        Text(message),
+      ],
+    ),
+  );
 }

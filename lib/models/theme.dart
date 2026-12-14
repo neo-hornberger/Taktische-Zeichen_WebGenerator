@@ -68,7 +68,7 @@ class SymbolColorScheme {
   final Color secondary;
   final Color stroke;
 
-  toJson() => {
+  Map<String, String> toJson() => {
         'colorPrimary': primary.toCSS(),
         'colorSecondary': secondary.toCSS(),
         'colorStroke': stroke.toCSS(),
